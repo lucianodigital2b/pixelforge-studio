@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Billing\Wallet;
 use App\Generations\GenerationStateMachine;
 use App\Jobs\ProcessWebhookEvent;
+use App\Jobs\StoreGenerationImage;
 use App\Models\CreditTransaction;
 use App\Models\Generation;
 use App\Models\User;
@@ -154,6 +155,7 @@ class WebhookTest extends TestCase
         $this->assertSame(5_075_000, $generation->user_cost_nano);
 
         $this->assertSame(1, CreditTransaction::where('generation_id', $generation->id)->where('type', 'charge')->count());
+        Queue::assertPushed(StoreGenerationImage::class, fn ($job) => $job->generationId === $generation->id);
         // The $0.10 hold is released and the exact price is charged: 12 text tokens at $5/M
         // plus 100 output tokens at $40/M = $0.00406 provider cost, + 25% = $0.005075.
         $this->assertSame($originalBalance + 100_000_000 - 5_075_000, $user->fresh()->balance_nano);

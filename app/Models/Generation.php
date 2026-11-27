@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -33,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $user_cost_nano
  * @property string|null $image_url
  * @property Carbon|null $image_url_expires_at
+ * @property string|null $image_path
  * @property string|null $error_code
  * @property string|null $error_message
  * @property int $submit_attempts
@@ -69,6 +71,7 @@ class Generation extends Model
         'user_cost_nano',
         'image_url',
         'image_url_expires_at',
+        'image_path',
         'error_code',
         'error_message',
         'submit_attempts',
@@ -81,6 +84,7 @@ class Generation extends Model
         'estimated_user_formatted',
         'max_user_formatted',
         'user_cost_formatted',
+        'display_image_url',
     ];
 
     /** What Pixelforge charged us is for operators only, never sent to the browser. */
@@ -144,6 +148,23 @@ class Generation extends Model
         return $this->max_user_nano !== null
             ? Money::format((int) $this->max_user_nano)
             : null;
+    }
+
+    /**
+     * The image to show: our stored copy when we have one, otherwise Pixelforge's
+     * signed URL while it is still valid, otherwise null (expired, nothing stored).
+     */
+    public function getDisplayImageUrlAttribute(): ?string
+    {
+        if ($this->image_path !== null) {
+            return Storage::disk('public')->url($this->image_path);
+        }
+
+        if ($this->image_url !== null && ! $this->image_url_expires_at?->isPast()) {
+            return $this->image_url;
+        }
+
+        return null;
     }
 
     public function getUserCostFormattedAttribute(): ?string

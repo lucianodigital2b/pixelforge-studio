@@ -38,6 +38,7 @@ npm run build --silent
 
 echo "==> artisan"
 $PHP artisan migrate --force
+[ -L public/storage ] || $PHP artisan storage:link
 $PHP artisan optimize
 $PHP artisan queue:restart
 

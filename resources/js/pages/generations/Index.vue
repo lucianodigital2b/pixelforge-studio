@@ -37,6 +37,8 @@ type Generation = {
     status: 'pending' | 'queued' | 'processing' | 'succeeded' | 'failed';
     image_url: string | null;
     image_url_expires_at: string | null;
+    // Our stored copy, or Pixelforge's URL while it is still valid; null once nothing can be shown.
+    display_image_url: string | null;
     input_text_tokens: number | null;
     input_image_tokens: number | null;
     output_tokens: number | null;
@@ -102,11 +104,6 @@ watch(hasActive, (value) => {
     }
 });
 
-function isExpired(generation: Generation): boolean {
-    if (!generation.image_url_expires_at) return false;
-    return new Date(generation.image_url_expires_at).getTime() < Date.now();
-}
-
 function openDetails(generation: Generation): void {
     selected.value = generation;
     isDialogOpen.value = true;
@@ -133,9 +130,9 @@ function openDetails(generation: Generation): void {
             >
                 <CardContent class="p-3">
                     <div class="aspect-square overflow-hidden rounded-lg border border-sidebar-border/70">
-                        <template v-if="generation.status === 'succeeded' && generation.image_url && !isExpired(generation)">
+                        <template v-if="generation.status === 'succeeded' && generation.display_image_url">
                             <img
-                                :src="generation.image_url"
+                                :src="generation.display_image_url"
                                 :alt="generation.prompt"
                                 class="h-full w-full object-cover"
                             />
@@ -148,7 +145,7 @@ function openDetails(generation: Generation): void {
                                 </div>
                             </div>
                         </template>
-                        <template v-else-if="generation.status === 'succeeded' && isExpired(generation)">
+                        <template v-else-if="generation.status === 'succeeded'">
                             <div class="flex h-full items-center justify-center bg-muted p-4 text-center text-sm text-muted-foreground">
                                 Image expired
                             </div>

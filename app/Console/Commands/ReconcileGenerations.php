@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Generations\GenerationStateMachine;
+use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
 use App\Pixelforge\PixelforgeClient;
 use Illuminate\Console\Command;
@@ -44,6 +45,18 @@ class ReconcileGenerations extends Command
                 'Submission job did not complete in time.',
             );
         }
+
+        // Retry image copies that never landed (the download job gave up), while
+        // Pixelforge's URL still works.
+        Generation::query()
+            ->where('status', 'succeeded')
+            ->whereNull('image_path')
+            ->whereNotNull('image_url')
+            ->where('image_url_expires_at', '>', now())
+            ->where('completed_at', '<', now()->subMinutes(10))
+            ->limit(20)
+            ->pluck('id')
+            ->each(fn (int $id) => StoreGenerationImage::dispatch($id));
 
         return self::SUCCESS;
     }

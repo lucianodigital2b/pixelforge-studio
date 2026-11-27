@@ -38,6 +38,8 @@ Users sign in, write a prompt, see what it will cost before submitting, and foll
   - **Failed straight away (free):** `content_policy_violation`, `daily_limit_exceeded` and validation errors. The user sees the reason in their history.
 - **Polling fallback.** Webhook delivery isn't guaranteed, so `pixelforge:reconcile` runs every minute and polls generations that have gone quiet for 2 minutes, at most 20 per run.
   - If we gave up on a submit but Pixelforge did accept it, its events still reach us. Pixelforge then wins, and the generation is billed correctly.
+- **Images.** Pixelforge's signed `image_url` stops working 24 hours after completion, and a fresh one expires at the same moment. On `succeeded`, a queued job (`StoreGenerationImage`) copies the PNG to our public disk and the history shows that copy.
+  - The download retries with backoff, and `pixelforge:reconcile` re-queues any copy that is still missing while the URL works. Billing never waits on it.
 
 ## Admin report (stretch goal)
 
@@ -64,6 +66,6 @@ The `.env` file needs these values:
 
 ## Decisions I'd revisit with more time
 
-- **Images expire.** We keep Pixelforge's URLs and show "Image expired" after 24 hours, which the brief allows. Copying the PNGs to our own storage would fix it.
+- **Image storage.** Copies live on the server's disk. With more than one server they should go to object storage (S3 or R2).
 - **Live status.** It works by polling with Inertia's `usePoll`, only while a generation is still running. Websockets would cut out the polling.
 - **Charges above the hold.** If Pixelforge changed its rates between our estimate and the generation's creation, the final charge could go a little over the hold, and the balance can briefly go negative. That's better than charging the wrong amount.

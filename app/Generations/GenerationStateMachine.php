@@ -3,6 +3,7 @@
 namespace App\Generations;
 
 use App\Billing\Wallet;
+use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
 use App\Pricing\PriceCalculator;
 use App\Support\Money;
@@ -113,6 +114,8 @@ final class GenerationStateMachine
                 $generation->save();
 
                 app(Wallet::class)->settle($generation);
+
+                StoreGenerationImage::dispatch($generation->id)->afterCommit();
 
                 return $generation;
             }
