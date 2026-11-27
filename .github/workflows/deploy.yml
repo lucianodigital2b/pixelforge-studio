@@ -1,0 +1,58 @@
+name: deploy
+
+# After the "tests" workflow passes on main, SSH into the server and run
+# /home/pixelforge/deploy.sh (copy in deploy/deploy.sh). The key can only run that script.
+#
+# Secrets in the `prod` environment:
+#   DEPLOY_SSH_KEY   dedicated PRIVATE key (github-actions@pixelforge-studio); its public half is in
+#                    the pixelforge user's ~/.ssh/authorized_keys, locked to deploy.sh
+#   DEPLOY_HOST      server IP
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Setup SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::secret DEPLOY_SSH_KEY is empty or missing"; exit 1; }
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::secret DEPLOY_HOST is empty or missing"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -H "$(echo "$DEPLOY_HOST" | tr -d '[:space:]')" >> ~/.ssh/known_hosts 2>/dev/null || true
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::ssh-keyscan could not reach DEPLOY_HOST"; exit 1; }
+
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: ssh -i ~/.ssh/deploy_key "pixelforge@$(echo "$DEPLOY_HOST" | tr -d '[:space:]')" "$SHA"
+
+      - name: Check the live version
+        run: |
+          sleep 3
+          LIVE=$(curl -fsS "https://pixelforge.mietlabs.com/REVISION" | tr -d '[:space:]')
+          echo "live: $LIVE | expected: $SHA"
+          test "$LIVE" = "$SHA"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
