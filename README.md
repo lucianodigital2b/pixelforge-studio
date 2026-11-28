@@ -63,6 +63,7 @@ php artisan test
 The `.env` file needs these values:
 - `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET`, one key per environment.
 - The webhook URL to set in the Pixelforge dashboard: `https://<host>/webhooks/pixelforge`.
+- Optional: `PIXELFORGE_ADMIN_ON_REGISTER=true` makes every new account an admin. It is on in the deployed app during the review, so you can open the admin report with an account you register. Otherwise `php artisan app:make-admin <email>` grants it.
 
 ## Decisions I'd revisit with more time
 

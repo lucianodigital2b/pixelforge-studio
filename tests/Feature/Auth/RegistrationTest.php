@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -35,5 +36,20 @@ class RegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertFalse(User::where('email', 'test@example.com')->first()->is_admin);
+    }
+
+    public function test_new_users_are_admins_while_the_review_flag_is_on()
+    {
+        config()->set('pixelforge.admin_on_register', true);
+
+        $this->post(route('register.store'), [
+            'name' => 'Reviewer',
+            'email' => 'reviewer@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $this->assertTrue(User::where('email', 'reviewer@example.com')->first()->is_admin);
     }
 }

@@ -24,10 +24,18 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return User::create([
+        $user = User::create([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+
+        // Off by default. Switched on for the review period so reviewers can open
+        // the admin report with an account they register themselves.
+        if (config('pixelforge.admin_on_register')) {
+            $user->forceFill(['is_admin' => true])->save();
+        }
+
+        return $user;
     }
 }
